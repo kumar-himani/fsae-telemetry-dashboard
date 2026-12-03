@@ -4,10 +4,14 @@ The frontend (React + TypeScript) calls these endpoints under /api.
 Run from the backend folder:  uvicorn app.main:app --reload
 """
 
+from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from app.telemetry import TelemetryError, TelemetryRun, load_telemetry
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 SAMPLE_RUN = DATA_DIR / "endurance-run.csv"
@@ -27,3 +31,44 @@ app.add_middleware(
 def health():
     """Simple check the frontend uses to show whether the backend is running."""
     return {"status": "ok", "sample_data_available": SAMPLE_RUN.exists()}
+
+
+class SegmentInfo(BaseModel):
+    segment: int
+    sensors: list[str]
+
+
+class RunInfo(BaseModel):
+    """Overview of a telemetry run: how long it is and which sensors it has."""
+    name: str
+    sample_count: int
+    duration_s: float
+    sample_interval_s: float
+    segments: list[SegmentInfo]
+    warnings: list[str]
+
+
+def describe_run(name: str, run: TelemetryRun) -> RunInfo:
+    return RunInfo(
+        name=name,
+        sample_count=run.sample_count,
+        duration_s=run.duration_s,
+        sample_interval_s=run.sample_interval_s,
+        segments=[SegmentInfo(segment=seg, sensors=names) for seg, names in run.segments().items()],
+        warnings=run.warnings,
+    )
+
+
+@lru_cache(maxsize=1)
+def sample_run() -> TelemetryRun:
+    """The bundled sample run, loaded once and reused."""
+    return load_telemetry(SAMPLE_RUN)
+
+
+@app.get("/api/runs/sample", response_model=RunInfo)
+def get_sample_run():
+    """Overview of the bundled sample endurance run."""
+    try:
+        return describe_run("Sample endurance run", sample_run())
+    except (FileNotFoundError, TelemetryError) as e:
+        raise HTTPException(status_code=500, detail=f"Sample data couldn't be loaded: {e}")
