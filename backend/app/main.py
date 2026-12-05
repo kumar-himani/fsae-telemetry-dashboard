@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.filtering import filter_run
 from app.telemetry import TelemetryError, TelemetryRun, load_telemetry
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -72,3 +73,23 @@ def get_sample_run():
         return describe_run("Sample endurance run", sample_run())
     except (FileNotFoundError, TelemetryError) as e:
         raise HTTPException(status_code=500, detail=f"Sample data couldn't be loaded: {e}")
+
+
+class SensorHealth(BaseModel):
+    name: str
+    segment: int
+    status: str
+    out_of_range: int
+    spikes: int
+    stuck: int
+    valid_fraction: float
+
+
+@app.get("/api/runs/sample/sensors", response_model=list[SensorHealth])
+def get_sample_sensor_health():
+    """Which sensors in the sample run are healthy, noisy, or faulty, and why."""
+    try:
+        filtered = filter_run(sample_run())
+    except (FileNotFoundError, TelemetryError) as e:
+        raise HTTPException(status_code=500, detail=f"Sample data couldn't be loaded: {e}")
+    return [SensorHealth(**vars(report)) for report in filtered.reports]
