@@ -7,11 +7,12 @@ Run from the backend folder:  uvicorn app.main:app --reload
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app.filtering import filter_run
+from app.analysis import find_alerts, summarize, temperature_series
+from app.filtering import FilteredRun, filter_run
 from app.telemetry import TelemetryError, TelemetryRun, load_telemetry
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -85,11 +86,81 @@ class SensorHealth(BaseModel):
     valid_fraction: float
 
 
+@lru_cache(maxsize=1)
+def filtered_sample_run() -> FilteredRun:
+    return filter_run(sample_run())
+
+
+def load_sample() -> tuple[TelemetryRun, FilteredRun]:
+    try:
+        return sample_run(), filtered_sample_run()
+    except (FileNotFoundError, TelemetryError) as e:
+        raise HTTPException(status_code=500, detail=f"Sample data couldn't be loaded: {e}")
+
+
 @app.get("/api/runs/sample/sensors", response_model=list[SensorHealth])
 def get_sample_sensor_health():
     """Which sensors in the sample run are healthy, noisy, or faulty, and why."""
-    try:
-        filtered = filter_run(sample_run())
-    except (FileNotFoundError, TelemetryError) as e:
-        raise HTTPException(status_code=500, detail=f"Sample data couldn't be loaded: {e}")
+    _, filtered = load_sample()
     return [SensorHealth(**vars(report)) for report in filtered.reports]
+
+
+class Summary(BaseModel):
+    duration_s: float
+    peak_temp_c: float
+    peak_sensor: str
+    peak_segment: int
+    peak_time_s: float
+    margin_to_limit_c: float
+    time_above_warning_s: float
+    segment_peaks_c: dict[int, float]
+    max_current_a: float
+    min_pack_voltage_v: float
+    soc_start_pct: float
+    soc_end_pct: float
+    healthy_sensors: int
+    noisy_sensors: int
+    faulty_sensors: int
+
+
+class AlertOut(BaseModel):
+    level: str
+    sensor: str
+    segment: int
+    start_s: float
+    end_s: float
+    peak_c: float | None
+    message: str
+
+
+class Temperatures(BaseModel):
+    time_s: list[float | None]
+    current_a: list[float | None]
+    soc_pct: list[float | None]
+    pack_max_c: list[float | None]
+    pack_avg_c: list[float | None]
+    pack_min_c: list[float | None]
+    sensors: dict[str, list[float | None]]
+    limit_c: float
+    warning_c: float
+
+
+@app.get("/api/runs/sample/summary", response_model=Summary)
+def get_sample_summary():
+    """Headline numbers for the run: peak temperature, margin to the 60 C limit, and more."""
+    run, filtered = load_sample()
+    return Summary(**vars(summarize(run, filtered)))
+
+
+@app.get("/api/runs/sample/alerts", response_model=list[AlertOut])
+def get_sample_alerts():
+    """Hot stretches (warning at 55 C, critical at 60 C) and noisy or faulty sensors."""
+    run, filtered = load_sample()
+    return [AlertOut(**vars(alert)) for alert in find_alerts(run, filtered)]
+
+
+@app.get("/api/runs/sample/temperatures", response_model=Temperatures)
+def get_sample_temperatures(every: int = Query(1, ge=1, le=60, description="Keep every Nth sample")):
+    """Cleaned temperatures over time for the charts. Removed readings come back as null."""
+    run, filtered = load_sample()
+    return temperature_series(run, filtered, every)
