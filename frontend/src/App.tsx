@@ -1,46 +1,32 @@
-import { useEffect, useState } from 'react'
-
-// Shape of the backend's /api/health response
-type Health = {
-  status: string
-  sample_data_available: boolean
-}
-
-type ConnectionState =
-  | { kind: 'loading' }
-  | { kind: 'connected'; health: Health }
-  | { kind: 'error'; message: string }
+import { api } from './api/client'
+import { SummaryCards } from './components/SummaryCards'
+import { TemperatureChart } from './components/TemperatureChart'
+import { useApi } from './hooks/useApi'
 
 function App() {
-  const [connection, setConnection] = useState<ConnectionState>({ kind: 'loading' })
+  const summary = useApi(api.summary)
+  // Every 5th sample is plenty for a 25-minute chart and keeps the page fast
+  const temperatures = useApi(() => api.temperatures(5))
 
-  useEffect(() => {
-    fetch('/api/health')
-      .then((response) => {
-        if (!response.ok) throw new Error(`Backend returned ${response.status}`)
-        return response.json() as Promise<Health>
-      })
-      .then((health) => setConnection({ kind: 'connected', health }))
-      .catch((error: Error) => setConnection({ kind: 'error', message: error.message }))
-  }, [])
+  const error =
+    summary.status === 'error' ? summary.message : temperatures.status === 'error' ? temperatures.message : null
 
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', maxWidth: 720, margin: '4rem auto', padding: '0 1rem' }}>
-      <h1>FSAE Accumulator Telemetry</h1>
-      <p>Battery temperature dashboard for a Formula SAE Electric endurance run.</p>
+    <main className="page">
+      <header>
+        <h1>FSAE Accumulator Telemetry</h1>
+        <p className="muted">
+          Battery temperatures from a simulated Formula SAE Electric endurance run.
+        </p>
+      </header>
 
-      {connection.kind === 'loading' && <p>Connecting to the backend...</p>}
-      {connection.kind === 'connected' && (
-        <p>
-          ✅ Backend connected. Sample data:{' '}
-          {connection.health.sample_data_available ? 'available' : 'missing'}
-        </p>
-      )}
-      {connection.kind === 'error' && (
-        <p>
-          ❌ Couldn't reach the backend ({connection.message}). Is it running on port 8000?
-        </p>
-      )}
+      {error && <div className="error" role="alert">{error}</div>}
+
+      {summary.status === 'loading' && <p className="muted">Loading run summary...</p>}
+      {summary.status === 'success' && <SummaryCards summary={summary.data} />}
+
+      {temperatures.status === 'loading' && <p className="muted">Loading temperatures...</p>}
+      {temperatures.status === 'success' && <TemperatureChart temperatures={temperatures.data} />}
     </main>
   )
 }
