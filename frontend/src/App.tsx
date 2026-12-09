@@ -1,5 +1,8 @@
+import { useState } from 'react'
 import { api } from './api/client'
+import { AlertsPanel } from './components/AlertsPanel'
 import { SegmentHeatmap } from './components/SegmentHeatmap'
+import type { HeatmapFocus } from './components/SegmentHeatmap'
 import { SummaryCards } from './components/SummaryCards'
 import { TemperatureChart } from './components/TemperatureChart'
 import { useApi } from './hooks/useApi'
@@ -9,8 +12,15 @@ function App() {
   // Every 5th sample is plenty for a 25-minute chart and keeps the page fast
   const temperatures = useApi(() => api.temperatures(5))
   const sensors = useApi(api.sensors)
+  const alerts = useApi(api.alerts)
+  const [heatmapFocus, setHeatmapFocus] = useState<HeatmapFocus | null>(null)
 
-  const error = [summary, temperatures, sensors]
+  const viewInHeatmap = (time_s: number) => {
+    setHeatmapFocus({ time_s, id: Date.now() })
+    document.getElementById('heatmap')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const error = [summary, temperatures, sensors, alerts]
     .map((state) => (state.status === 'error' ? state.message : null))
     .find(Boolean)
 
@@ -31,8 +41,9 @@ function App() {
       {temperatures.status === 'loading' && <p className="muted">Loading temperatures...</p>}
       {temperatures.status === 'success' && <TemperatureChart temperatures={temperatures.data} />}
       {temperatures.status === 'success' && sensors.status === 'success' && (
-        <SegmentHeatmap temperatures={temperatures.data} sensorHealth={sensors.data} />
+        <SegmentHeatmap temperatures={temperatures.data} sensorHealth={sensors.data} focus={heatmapFocus} />
       )}
+      {alerts.status === 'success' && <AlertsPanel alerts={alerts.data} onViewInHeatmap={viewInHeatmap} />}
     </main>
   )
 }
