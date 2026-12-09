@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { formatDuration, formatTemp } from '../format'
+import { nearestIndex } from '../alerts'
 import { groupBySegment, indexOfMax, temperatureColor } from '../heatmap'
 import type { SensorHealth, Temperatures } from '../api/types'
+
+// A request to show a specific time. `id` changes on every request, so asking for the
+// same time twice still moves the slider back there.
+export type HeatmapFocus = { time_s: number; id: number }
 
 type Props = {
   temperatures: Temperatures
   sensorHealth: SensorHealth[]
+  focus?: HeatmapFocus | null
 }
 
 const PLAY_STEP_MS = 80
 
-export function SegmentHeatmap({ temperatures, sensorHealth }: Props) {
+export function SegmentHeatmap({ temperatures, sensorHealth, focus }: Props) {
   const segments = useMemo(() => groupBySegment(Object.keys(temperatures.sensors)), [temperatures])
   const statusByName = useMemo(
     () => new Map(sensorHealth.map((s) => [s.name, s])),
@@ -22,6 +28,15 @@ export function SegmentHeatmap({ temperatures, sensorHealth }: Props) {
   // Start at the hottest moment of the run, since that's what the team cares about most
   const [index, setIndex] = useState(peakIndex)
   const [playing, setPlaying] = useState(false)
+
+  // Jump to a time when another panel (like Alerts) asks for it. This runs during render
+  // instead of in an effect, which is React's recommended way to respond to a prop change.
+  const [appliedFocusId, setAppliedFocusId] = useState<number | null>(null)
+  if (focus && focus.id !== appliedFocusId) {
+    setAppliedFocusId(focus.id)
+    setPlaying(false)
+    setIndex(nearestIndex(temperatures.time_s, focus.time_s))
+  }
 
   // While playing, move forward one sample at a time until the end of the run
   const atEnd = index >= lastIndex
@@ -41,7 +56,7 @@ export function SegmentHeatmap({ temperatures, sensorHealth }: Props) {
   const time = temperatures.time_s[index]
 
   return (
-    <section className="panel">
+    <section className="panel" id="heatmap">
       <h2>Segment heatmap</h2>
       <p className="muted">
         Every sensor at one moment in the run. Drag the slider or press play to watch the pack heat up.
