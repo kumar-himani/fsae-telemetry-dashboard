@@ -61,3 +61,21 @@ export type Temperatures = {
   limit_c: number
   warning_c: number
 }
+
+export type RunInfo = {
+  name: string
+  sample_count: number
+  duration_s: number
+  sample_interval_s: number
+  segments: { segment: number; sensors: string[] }[]
+  warnings: string[]
+}
+
+// Everything the dashboard shows, returned in one response
+export type Analysis = {
+  run: RunInfo
+  summary: Summary
+  alerts: Alert[]
+  sensors: SensorHealth[]
+  temperatures: Temperatures
+}
