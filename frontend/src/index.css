@@ -299,3 +299,50 @@ button:hover {
     flex-wrap: wrap;
   }
 }
+
+.upload {
+  margin-top: 1.5rem;
+}
+
+.dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dropzone.dragging {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+
+.dropzone a {
+  color: var(--accent);
+}
+
+.upload-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.error ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 700px) {
+  .dropzone {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
