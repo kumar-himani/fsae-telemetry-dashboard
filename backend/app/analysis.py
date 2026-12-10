@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from app.filtering import FilteredRun, SensorReport
-from app.telemetry import TelemetryRun
+from app.telemetry import TelemetryError, TelemetryRun
 
 LIMIT_C = 60.0    # Formula SAE maximum cell temperature
 WARNING_C = 55.0  # early warning so the team can react before the limit
@@ -58,6 +58,8 @@ def sensor_columns(run: TelemetryRun) -> list[str]:
 def summarize(run: TelemetryRun, filtered: FilteredRun) -> RunSummary:
     temps = filtered.data[sensor_columns(run)]
     time = filtered.data["time_s"]
+    if not temps.notna().any().any():
+        raise TelemetryError(["No usable temperature readings were left after removing bad data."])
 
     peak_by_sensor = temps.max()
     peak_sensor = str(peak_by_sensor.idxmax())

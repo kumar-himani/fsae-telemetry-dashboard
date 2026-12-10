@@ -7,7 +7,10 @@ Run from the backend folder:  uvicorn app.main:app --reload
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+import math
+
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -164,3 +167,58 @@ def get_sample_temperatures(every: int = Query(1, ge=1, le=60, description="Keep
     """Cleaned temperatures over time for the charts. Removed readings come back as null."""
     run, filtered = load_sample()
     return temperature_series(run, filtered, every)
+
+
+
+# ---------- Full analysis: one request with everything the dashboard needs ----------
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+CHART_POINTS = 400                   # downsample charts to about this many points
+
+
+class Analysis(BaseModel):
+    run: RunInfo
+    summary: Summary
+    alerts: list[AlertOut]
+    sensors: list[SensorHealth]
+    temperatures: Temperatures
+
+
+def analyze(name: str, run: TelemetryRun, filtered: FilteredRun | None = None) -> Analysis:
+    filtered = filtered or filter_run(run)
+    every = max(1, math.ceil(run.sample_count / CHART_POINTS))
+    return Analysis(
+        run=describe_run(name, run),
+        summary=Summary(**vars(summarize(run, filtered))),
+        alerts=[AlertOut(**vars(a)) for a in find_alerts(run, filtered)],
+        sensors=[SensorHealth(**vars(r)) for r in filtered.reports],
+        temperatures=Temperatures(**temperature_series(run, filtered, every)),
+    )
+
+
+@app.get("/api/runs/sample/analysis", response_model=Analysis)
+def get_sample_analysis():
+    """Everything for the sample run in one response."""
+    run, filtered = load_sample()
+    return analyze("Sample endurance run", run, filtered)
+
+
+@app.get("/api/runs/sample/csv")
+def download_sample_csv():
+    """The sample CSV, so people can see the expected format."""
+    return FileResponse(SAMPLE_RUN, media_type="text/csv", filename="sample-endurance-run.csv")
+
+
+@app.post("/api/runs/analyze", response_model=Analysis)
+async def analyze_upload(file: UploadFile = File(..., description="A telemetry CSV")):
+    """Analyze an uploaded CSV. The file is processed in memory and never saved."""
+    contents = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="That file is over 10 MB. Try a shorter run.")
+
+    try:
+        run = load_telemetry(contents)
+        return analyze(file.filename or "Uploaded run", run)
+    except TelemetryError as e:
+        # 422 = the file arrived fine but its contents can't be used
+        raise HTTPException(status_code=422, detail={"message": "That file couldn't be analyzed.", "problems": e.problems})
