@@ -56,3 +56,21 @@ describe('api client', () => {
     expect((error as ApiError).message).toContain('Is it running on port 8000?')
   })
 })
+
+describe('deployed site', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('sends requests to the backend address in VITE_API_URL', async () => {
+    vi.stubEnv('VITE_API_URL', 'https://fsae-api.onrender.com/')
+    vi.resetModules()
+    const client = await import('./client')
+    const fetch = mockFetch({ json: async () => ({}) })
+
+    await client.api.sampleAnalysis()
+    expect(fetch).toHaveBeenCalledWith('https://fsae-api.onrender.com/api/runs/sample/analysis', undefined)
+    expect(client.SAMPLE_CSV_URL).toBe('https://fsae-api.onrender.com/api/runs/sample/csv')
+  })
+})

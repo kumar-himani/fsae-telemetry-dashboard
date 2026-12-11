@@ -11,12 +11,21 @@ export class ApiError extends Error {
   }
 }
 
+// Where the backend lives. Empty while developing, so requests go to /api and
+// Vite's proxy forwards them to localhost:8000. The deployed site sets
+// VITE_API_URL to the backend's address, like https://fsae-api.onrender.com
+export const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
+
+const UNREACHABLE = import.meta.env.DEV
+  ? "Couldn't reach the backend. Is it running on port 8000?"
+  : "Couldn't reach the backend. It may be waking up after being idle, so try again in a minute."
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, init)
+    response = await fetch(API_BASE + path, init)
   } catch {
-    throw new ApiError(0, "Couldn't reach the backend. Is it running on port 8000?")
+    throw new ApiError(0, UNREACHABLE)
   }
 
   if (!response.ok) {
@@ -33,7 +42,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export const SAMPLE_CSV_URL = '/api/runs/sample/csv'
+export const SAMPLE_CSV_URL = `${API_BASE}/api/runs/sample/csv`
 
 export const api = {
   health: () => request<Health>('/api/health'),
