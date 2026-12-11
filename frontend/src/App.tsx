@@ -58,7 +58,12 @@ function App() {
 
       <UploadPanel state={upload} onFile={analyzeFile} onUseSample={showSample} />
 
-      {!uploaded && sample.status === 'loading' && <p className="muted">Loading the sample run...</p>}
+      {!uploaded && sample.status === 'loading' && (
+        <p className="muted">
+          Loading the sample run...
+          {import.meta.env.PROD && ' The free server sleeps when idle, so the first load can take up to a minute.'}
+        </p>
+      )}
       {!uploaded && sample.status === 'error' && <div className="error" role="alert">{sample.message}</div>}
 
       {analysis && (

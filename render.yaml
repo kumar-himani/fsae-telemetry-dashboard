@@ -1,0 +1,16 @@
+# Render blueprint for the Python backend (the frontend is deployed on Vercel)
+services:
+  - type: web
+    name: fsae-telemetry-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.1"
+      - key: FRONTEND_ORIGINS
+        sync: false # filled in on Render after the Vercel site exists

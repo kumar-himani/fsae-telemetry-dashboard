@@ -4,10 +4,10 @@ The frontend (React + TypeScript) calls these endpoints under /api.
 Run from the backend folder:  uvicorn app.main:app --reload
 """
 
+import math
+import os
 from functools import lru_cache
 from pathlib import Path
-
-import math
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
@@ -21,13 +21,31 @@ from app.telemetry import TelemetryError, TelemetryRun, load_telemetry
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 SAMPLE_RUN = DATA_DIR / "endurance-run.csv"
 
+DEV_ORIGIN = "http://localhost:5173"
+
+
+def allowed_origins(env_value: str | None) -> list[str]:
+    """Websites allowed to call the API from a browser.
+
+    Always includes the Vite dev server. In production, FRONTEND_ORIGINS holds the
+    deployed frontend's address, e.g. "https://fsae-telemetry-dashboard.vercel.app".
+    Several can be separated with commas.
+    """
+    origins = [DEV_ORIGIN]
+    for origin in (env_value or "").split(","):
+        origin = origin.strip().rstrip("/")
+        if origin and origin not in origins:
+            origins.append(origin)
+    return origins
+
+
 app = FastAPI(title="FSAE Telemetry API")
 
-# Lets the Vite dev server (and the deployed frontend) call the API from the browser
+# Lets the Vite dev server and the deployed frontend call the API from the browser
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_methods=["*"],
+    allow_origins=allowed_origins(os.environ.get("FRONTEND_ORIGINS")),
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
