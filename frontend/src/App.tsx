@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ApiError, api } from './api/client'
+import { withRetry } from './api/retry'
 import type { Analysis } from './api/types'
 import { AlertsPanel } from './components/AlertsPanel'
 import { SegmentHeatmap } from './components/SegmentHeatmap'
@@ -10,8 +11,13 @@ import { UploadPanel } from './components/UploadPanel'
 import type { UploadState } from './components/UploadPanel'
 import { useApi } from './hooks/useApi'
 
+// The deployed backend sleeps when idle, so keep trying while it wakes up.
+// While developing, fail right away so a stopped backend is obvious.
+const loadSample = (onRetry: () => void) =>
+  import.meta.env.PROD ? withRetry(api.sampleAnalysis, { onRetry }) : api.sampleAnalysis()
+
 function App() {
-  const sample = useApi(api.sampleAnalysis)
+  const sample = useApi(loadSample)
   const [upload, setUpload] = useState<UploadState>({ status: 'idle' })
   const [uploaded, setUploaded] = useState<Analysis | null>(null)
   const [heatmapFocus, setHeatmapFocus] = useState<HeatmapFocus | null>(null)
@@ -59,9 +65,10 @@ function App() {
       <UploadPanel state={upload} onFile={analyzeFile} onUseSample={showSample} />
 
       {!uploaded && sample.status === 'loading' && (
-        <p className="muted">
-          Loading the sample run...
-          {import.meta.env.PROD && ' The free server sleeps when idle, so the first load can take up to a minute.'}
+        <p className="muted loading" role="status">
+          {sample.retrying
+            ? 'Waking up the server. The free backend sleeps when nobody has used it for a while, so this can take up to a minute...'
+            : 'Loading the sample run...'}
         </p>
       )}
       {!uploaded && sample.status === 'error' && <div className="error" role="alert">{sample.message}</div>}
