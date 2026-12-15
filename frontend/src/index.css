@@ -59,6 +59,11 @@ h2 {
   margin-top: 0;
 }
 
+/* "Loading..." and "Waking up the server..." under the upload bar */
+.loading {
+  margin: 1rem 0;
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
