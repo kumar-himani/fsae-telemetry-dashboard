@@ -28,7 +28,7 @@ function App() {
       const analysis = await api.analyzeFile(file)
       setUploaded(analysis)
       setHeatmapFocus(null)
-      setUpload({ status: 'success', fileName: file.name })
+      setUpload({ status: 'success', fileName: file.name, fileSize: file.size })
     } catch (error) {
       setUpload({
         status: 'error',
@@ -62,7 +62,7 @@ function App() {
         </p>
       </header>
 
-      <UploadPanel state={upload} onFile={analyzeFile} onUseSample={showSample} />
+      <UploadPanel state={upload} run={analysis?.run ?? null} onFile={analyzeFile} onUseSample={showSample} />
 
       {!uploaded && sample.status === 'loading' && (
         <p className="muted loading" role="status">
