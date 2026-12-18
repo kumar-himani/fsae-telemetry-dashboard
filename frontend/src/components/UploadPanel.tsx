@@ -1,20 +1,24 @@
 import { useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { SAMPLE_CSV_URL } from '../api/client'
+import type { RunInfo } from '../api/types'
+import { describeRun, formatFileSize } from '../format'
 
 export type UploadState =
   | { status: 'idle' }
   | { status: 'loading'; fileName: string }
   | { status: 'error'; fileName: string; message: string; problems: string[] }
-  | { status: 'success'; fileName: string }
+  | { status: 'success'; fileName: string; fileSize: number }
 
 type Props = {
   state: UploadState
+  /** The run being shown (sample or uploaded), once it has loaded */
+  run: RunInfo | null
   onFile: (file: File) => void
   onUseSample: () => void
 }
 
-export function UploadPanel({ state, onFile, onUseSample }: Props) {
+export function UploadPanel({ state, run, onFile, onUseSample }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
 
@@ -37,6 +41,12 @@ export function UploadPanel({ state, onFile, onUseSample }: Props) {
           <strong>
             {state.status === 'success' ? `Showing ${state.fileName}` : 'Showing the sample endurance run'}
           </strong>
+          {run && (
+            <div className="run-details">
+              {state.status === 'success' && `${formatFileSize(state.fileSize)} · `}
+              {describeRun(run)}
+            </div>
+          )}
           <div className="muted">
             Drop your own telemetry CSV here to analyze it. Files are processed in memory and never saved.{' '}
             <a href={SAMPLE_CSV_URL} download>Download the sample</a> to see the format.

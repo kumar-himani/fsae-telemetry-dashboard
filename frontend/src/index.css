@@ -59,6 +59,12 @@ h2 {
   margin-top: 0;
 }
 
+/* "150 KB · 1,501 samples · ..." under the run name in the upload bar */
+.run-details {
+  font-size: 0.9rem;
+  margin: 0.15rem 0 0.35rem;
+}
+
 /* "Loading..." and "Waking up the server..." under the upload bar */
 .loading {
   margin: 1rem 0;
