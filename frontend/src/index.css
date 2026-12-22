@@ -357,3 +357,66 @@ button:disabled {
     align-items: flex-start;
   }
 }
+
+/* Phones: fit more on screen and keep everything inside the page width */
+.chip,
+.heatmap-controls button {
+  white-space: nowrap;
+}
+
+.filter-chips,
+.heatmap-legend {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 700px) {
+  .page {
+    padding: 1.25rem 0.9rem 3rem;
+  }
+
+  h1 {
+    font-size: 1.45rem;
+  }
+
+  /* 2 x 2 grid instead of 4 tall cards in a column */
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin: 1rem 0;
+  }
+
+  .card {
+    padding: 0.75rem 0.85rem;
+  }
+
+  .card-label,
+  .card-detail {
+    font-size: 0.78rem;
+  }
+
+  .card-value {
+    font-size: 1.2rem;
+  }
+
+  .panel {
+    padding: 0.9rem 1rem;
+  }
+
+  /* Buttons and time on one line, the slider on its own full-width line below */
+  .heatmap-controls {
+    flex-wrap: wrap;
+  }
+
+  .heatmap-controls input[type='range'] {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .heatmap-time {
+    margin-left: auto;
+  }
+
+  .heatmap-scale {
+    width: 8rem;
+  }
+}
