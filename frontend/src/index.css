@@ -225,13 +225,47 @@ button:hover {
   background: linear-gradient(90deg, rgb(59, 130, 246), rgb(34, 197, 94) 43%, rgb(234, 179, 8) 71%, rgb(249, 115, 22) 86%, rgb(220, 38, 38));
 }
 
+.heatmap-swipe-hint {
+  display: none;
+  font-size: 0.85rem;
+}
+
+/* Phones: keep cells readable and let the heatmap scroll sideways */
 @media (max-width: 700px) {
+  .heatmap-swipe-hint {
+    display: block;
+  }
+
+  .heatmap-scroll {
+    overflow-x: auto;
+    /* Let the scroll reach the panel's edges instead of stopping at its padding */
+    margin: 0 -1rem;
+    padding: 0 1rem 0.5rem;
+    scroll-snap-type: x proximity;
+  }
+
+  .heatmap {
+    min-width: 36rem;
+  }
+
   .heatmap-row {
-    grid-template-columns: 4.5rem repeat(4, minmax(0, 1fr));
+    grid-template-columns: 5.25rem repeat(4, minmax(5rem, 1fr)) 5.5rem;
+  }
+
+  /* Segment names stay visible while the cells scroll under them */
+  .heatmap-label {
+    position: sticky;
+    left: -1rem;
+    z-index: 1;
+    background: var(--panel);
+    padding: 0 0.5rem 0 1rem;
+    margin-left: -1rem;
+    margin-right: -0.5rem;
+    box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.25);
   }
 
   .heatmap-max {
-    display: none;
+    font-size: 0.8rem;
   }
 }
 

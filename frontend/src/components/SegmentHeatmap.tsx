@@ -80,6 +80,9 @@ export function SegmentHeatmap({ temperatures, sensorHealth, focus }: Props) {
         <span className="heatmap-time">{formatDuration(time)}</span>
       </div>
 
+      <p className="muted heatmap-swipe-hint">Swipe sideways to see every sensor.</p>
+      {/* Scrolls sideways on narrow screens so the cells keep a readable size */}
+      <div className="heatmap-scroll" tabIndex={0} aria-label="Heatmap, scrolls sideways on small screens">
       <div className="heatmap" role="table" aria-label={`Sensor temperatures at ${formatDuration(time)}`}>
         {segments.map(({ segment, sensors }) => {
           const values = sensors.map((s) => temperatures.sensors[s.name][index])
@@ -120,6 +123,7 @@ export function SegmentHeatmap({ temperatures, sensorHealth, focus }: Props) {
             </div>
           )
         })}
+      </div>
       </div>
 
       <div className="heatmap-legend" aria-hidden="true">
